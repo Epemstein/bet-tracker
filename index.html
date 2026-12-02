@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bet Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sharp ops ledger - numbers first, no decoration
+   IDEA: the settle-up sheet you'd pass a partner across the table
+   PICTURE: the running P/L line and the game cards
+   COLOUR and TYPE: deep navy ground, one red accent, green/red only for money; Inter
+   LAYOUT: top bar, tabs, KPI row, then the list; one column on phones */
+:root{--bg:#121629;--card:#1a2040;--line:#2a3160;--ink:#eef0ff;--mute:#8d93bd;--acc:#e94560;--good:#3ddc84;--bad:#ff5c77;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:#8fb3ff}
+button,select,input{font:inherit;color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+header{background:#0d1022;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.01em}.brand span{color:var(--acc)}
+.who{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tab{padding:10px 14px;color:var(--mute);text-decoration:none;font-weight:600;font-size:14px;border-bottom:2px solid transparent;white-space:nowrap}
+.tab.on{color:var(--ink);border-color:var(--acc)}
+main{padding:20px 0 60px}
+h1{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 14px;letter-spacing:-.02em}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.controls select,.controls input{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:42px;font-size:14px}
+.controls input{flex:1 1 220px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--card);border:0;padding:9px 12px;min-height:42px;cursor:pointer;color:var(--mute);font-size:14px}
+.seg button.on{background:var(--acc);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:12px;color:var(--mute)}.kpi .v{font-size:clamp(20px,2.6vw,26px);font-weight:800;white-space:nowrap}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.fig{position:relative;height:220px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:16px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.day{font-size:12px;font-weight:800;letter-spacing:.05em;color:var(--mute);margin:20px 0 8px}.day.live{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:12px}
+.gc{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}.gc.live{border-color:var(--acc)}
+.gh{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 2px;gap:8px}
+.teams{display:flex;align-items:center;gap:7px;font-weight:800;font-size:17px}
+.tl{width:28px;height:28px;object-fit:contain}.at{color:var(--mute);font-weight:400}
+.when{font-weight:800;text-align:right;white-space:nowrap}.chip{background:var(--acc);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px}
+.score{font-size:13px;color:#dfe2ff;text-align:right}
+.gs{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mute);padding:2px 14px 10px;border-bottom:1px solid var(--line)}
+.glive{font-size:12px;color:var(--mute);padding:7px 14px;background:#202a58;border-bottom:1px solid var(--line)}
+.br{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #222a55}.br:last-child{border-bottom:0}
+.br.dead{opacity:.45}.br.on{background:#2a2e14}
+.bw{font-weight:700}.bt{font-size:13px;color:#b5bae0}.bl{font-size:13px;margin-top:4px}
+.bs{text-align:right;flex-shrink:0;font-size:13px}
+.pill{display:inline-block;font-size:11px;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.odds{background:#0d3d27;color:var(--good);font-weight:700}.book{background:#232c5e;color:#9fbcff;margin-top:4px}
+.st{font-size:10px;font-weight:800;text-transform:uppercase;border-radius:4px;padding:1px 6px;margin-right:4px}
+.st.alive{background:#123f2a;color:var(--good)}.st.on,.st.hit{background:#5a4a00;color:var(--gold)}.st.won{background:var(--good);color:#06180e}
+.st.dead,.st.lost{background:#3d1a24;color:var(--bad)}.st.unknown{background:#262e5e;color:var(--mute)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid #222a55;text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600;background:#161c3a}
+td.n,th.n{text-align:right;white-space:nowrap}
+.res{font-size:11px;font-weight:800;text-transform:uppercase}
+.res.won{color:var(--good)}.res.lost{color:var(--bad)}.res.push{color:var(--mute)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 4px;font-size:17px}.card .sub{font-size:13px;color:var(--mute)}
+.big{font-size:clamp(22px,3vw,28px);font-weight:800;margin:8px 0 2px}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px solid #222a55}.row:last-child{border:0}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.form input,.form select{background:#11163a;border:1px solid var(--line);border-radius:8px;padding:9px;min-height:42px;font-size:16px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 14px;min-height:42px;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+.login{max-width:380px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px}
+.login h1{margin-bottom:6px}.login input{width:100%;margin-top:10px;background:#11163a;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:16px}
+.login .btn{width:100%;margin-top:14px}.err{color:var(--bad);font-size:13px;margin-top:8px;min-height:18px}
+.scroll{overflow-x:auto}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid #222a55}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}.stack td.n{text-align:start}}
+</style>
+</head>
+<body>
+<div id="app"><div class="empty">Loading...</div></div>
+<script>
+{
+// ─── Supabase connection (public key; the database only shows data to signed-in users) ───
+const SB_URL = 'https://auybgkzxiqsveapgesia.supabase.co';
+const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1eWJna3p4aXFzdmVhcGdlc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2NjcwNjMsImV4cCI6MjEwNTI0MzA2M30.XmMMZZib4XYRzdhYb1xGKIYHu8Vy5rHt5nkf9DqPq24';
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+let auth = LS.get('bt_auth');
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n, sign) => { n = Number(n) || 0; const s = '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return n < 0 ? '-' + s : (sign && n > 0 ? '+' + s : s); };
+const cls = n => n > 0.004 ? 'pos' : n < -0.004 ? 'neg' : '';
+
+async function authCall(grant, body) {
+  const r = await fetch(SB_URL + '/auth/v1/token?grant_type=' + grant, { method: 'POST', headers: { apikey: SB_ANON, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error_description || j.msg || 'Sign-in failed');
+  auth = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + j.expires_in * 1000, email: j.user && j.user.email };
+  LS.set('bt_auth', auth);
+}
+async function token() {
+  if (!auth) return null;
+  if (auth.expires_at - Date.now() < 5 * 60000) {
+    try { await authCall('refresh_token', { refresh_token: auth.refresh_token }); } catch (e) { auth = null; LS.del('bt_auth'); return null; }
+  }
+  return auth.access_token;
+}
+async function rest(path, opts = {}) {
+  const t = await token();
+  const r = await fetch(SB_URL + '/rest/v1/' + path, { method: opts.method || 'GET', headers: Object.assign({ apikey: SB_ANON, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, opts.headers || {}), body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const x = await r.text();
+  if (!r.ok) throw new Error(x.slice(0, 200));
+  return x ? JSON.parse(x) : null;
+}
+async function restAll(path) {  // pages of 1000
+  let out = [], from = 0;
+  for (;;) {
+    const t = await token();
+    const r = await fetch(SB_URL + '/rest/v1/' + path, { headers: { apikey: SB_ANON, Authorization: 'Bearer ' + t, Range: from + '-' + (from + 999) } });
+    if (!r.ok) throw new Error((await r.text()).slice(0, 200));
+    const j = await r.json(); out = out.concat(j);
+    if (j.length < 1000) return out; from += 1000;
+  }
+}
+
+// ─── state ───
+const S = { me: null, bets: [], shares: [], settles: [], users: [], games: [], box: {}, view: 'open', period: '30', book: '', sport: '', q: '', mine: true };
+
+// ─── helpers on bets ───
+function profit(b) {
+  const w = Number(b.wager) || 0;
+  if (b.status === 'won') return (b.payout != null ? Number(b.payout) : Number(b.potential_win) || 0) - w;
+  if (b.status === 'lost') return -w;
+  return 0;
+}
+function toWin(b) { return Math.max(0, (Number(b.potential_win) || 0) - (Number(b.wager) || 0)); }
+function shareOf(book, name) { const r = S.shares.find(x => x.book === book && x.partner === name); return r ? Number(r.pct) / 100 : (S.me.role === 'owner' && !S.shares.some(x => x.book === book) ? 1 : 0); }
+function myShare(book) { return S.mine ? shareOf(book, S.me.name) : 1; }
+function sportOf(b) {
+  const d = (b.description || '').toLowerCase();
+  if (b.prop_type === 'parlay' || /parlay/.test(d)) return 'Parlay';
+  if (/shots on goal|saves|goals?\b/.test(d)) return 'NHL';
+  if (/rebound|assist|points|3pt|three/.test(d)) return 'NBA';
+  if (/recept|receiving|rushing|passing|touchdown|yards|carries/.test(d)) return 'NFL';
+  return 'Other';
+}
+function niceDesc(s) {
+  if (!s || s !== s.toUpperCase()) return s || '';
+  return s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\(([a-z]{2,4})\)/gi, (m, x) => '(' + x.toUpperCase() + ')').replace(/\b(Iii|Ii|Iv)\b/g, m => m.toUpperCase());
+}
+function splitDesc(d) { const n = niceDesc(d), m = n.match(/^(.*?\([A-Z]{2,4}\))\s+(.*)$/); return m ? { who: m[1], what: m[2] } : { who: n, what: '' }; }
+const settleTime = b => new Date(b.settled_at || b.timestamp).getTime();
+
+// ─── ESPN schedule + live box scores ───
+const LEAGUES = [{ key: 'NFL', path: 'football/nfl' }, { key: 'NCAAF', path: 'football/college-football', q: 'groups=80' }, { key: 'NBA', path: 'basketball/nba', day: 1 }, { key: 'NHL', path: 'hockey/nhl', day: 1 }, { key: 'NCAAB', path: 'basketball/mens-college-basketball', day: 1, q: 'groups=50' }];
+const ymd = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+async function loadGames() {
+  const urls = [];
+  LEAGUES.forEach(L => { const base = 'https://site.api.espn.com/apis/site/v2/sports/' + L.path + '/scoreboard'; if (!L.day) urls.push([L, base + (L.q ? '?' + L.q : '')]); else for (let k = -1; k <= 4; k++) urls.push([L, base + '?dates=' + ymd(new Date(Date.now() + k * 864e5)) + (L.q ? '&' + L.q : '')]); });
+  const games = [];
+  await Promise.all(urls.map(([L, u]) => fetch(u).then(r => r.ok ? r.json() : { events: [] }).then(j => (j.events || []).forEach(e => {
+    const c = e.competitions[0].competitors, h = c.find(t => t.homeAway === 'home'), a = c.find(t => t.homeAway === 'away'); if (!h || !a) return;
+    const side = t => ({ d: (t.team.displayName || '').toLowerCase(), n: (t.team.name || '').toLowerCase(), loc: (t.team.location || '').toLowerCase(), abbr: t.team.abbreviation || '', short: t.team.shortDisplayName || '', logo: t.team.logo || '', score: t.score });
+    games.push({ id: e.id, league: L.key, date: e.date, home: side(h), away: side(a), state: e.status.type.state, detail: e.status.type.shortDetail });
+  })).catch(() => {})));
+  S.games = games;
+}
+function teamMatch(str, t) {
+  str = (str || '').toLowerCase().replace(/[.']/g, '').trim(); if (!str) return 0;
+  if (str === t.d.replace(/[.']/g, '')) return 3;
+  if (t.n && (str === t.n || str.endsWith(' ' + t.n))) return 2;
+  if (t.loc && str.startsWith(t.loc)) return 1;
+  return 0;
+}
+function findGame(text) {
+  const p = (text || '').split(/\s+@\s+|\s+at\s+/i); if (p.length !== 2) return null;
+  let best = null, bs = 0;
+  S.games.forEach(g => { const a = teamMatch(p[0], g.away), h = teamMatch(p[1], g.home); if (!a || !h) return; const s = a + h;
+    if (s > bs || (s === bs && best && Math.abs(new Date(g.date) - Date.now()) < Math.abs(new Date(best.date) - Date.now()))) { best = g; bs = s; } });
+  return best;
+}
+const ESPN_PATH = { NFL: 'football/nfl', NCAAF: 'football/college-football', NBA: 'basketball/nba', NHL: 'hockey/nhl', NCAAB: 'basketball/mens-college-basketball' };
+const pnorm = n => (n || '').toLowerCase().replace(/[.'’]/g, '').replace(/\s+(jr|sr|ii|iii|iv|v)$/, '').replace(/\s+/g, ' ').trim();
+async function getBox(g) {
+  const c = S.box[g.id]; if (c && Date.now() - c.at < (g.state === 'in' ? 60000 : 600000)) return c;
+  try {
+    const j = await (await fetch('https://site.api.espn.com/apis/site/v2/sports/' + ESPN_PATH[g.league] + '/summary?event=' + g.id)).json();
+    const players = {};
+    ((j.boxscore && j.boxscore.players) || []).forEach(t => (t.statistics || []).forEach(cat => (cat.athletes || []).forEach(a => {
+      const k = pnorm(a.athlete && a.athlete.displayName); if (!k) return;
+      const rec = players[k] = players[k] || { s: {} };
+      (cat.keys || []).forEach((key, i) => { const v = parseFloat(String((a.stats || [])[i] || '').split('-')[0]); if (!isNaN(v) && rec.s[key] === undefined) rec.s[key] = v; });
+    })));
+    S.box[g.id] = { at: Date.now(), players, teams: ((j.boxscore && j.boxscore.players) || []).length };
+  } catch (e) { S.box[g.id] = c || { at: Date.now(), players: {} }; }
+  return S.box[g.id];
+}
+function parseProp(desc) {
+  const m = (desc || '').match(/^(.*?)\s*\(([A-Z]{2,4})\)\s+(.*)$/i); if (!m) return null;
+  const rest = m[3].trim(); let mm;
+  const P = (kind, a, b, stat) => ({ name: m[1].trim(), kind, a: +a, b: b == null ? null : +b, stat: stat.trim().toLowerCase() });
+  if ((mm = rest.match(/^exactly\s+(?:≤|<=)\s*(\d+)\s+(.+)$/i))) return P('le', mm[1], null, mm[2]);
+  if ((mm = rest.match(/^exactly\s+(\d+)\+\s+(.+)$/i))) return P('plus', mm[1], null, mm[2]);
+  if ((mm = rest.match(/^exactly\s+(\d+)\s+(.+)$/i))) return P('exact', mm[1], null, mm[2]);
+  if ((mm = rest.match(/^between\s+(\d+)\s*-\s*(\d+)\s+(.+)$/i))) return P('between', mm[1], mm[2], mm[3]);
+  if ((mm = rest.match(/^(\d+)\+\s+(.+)$/i))) return P('plus', mm[1], null, mm[2]);
+  return null;
+}
+const STATK = [[/receiving yards/, 'receivingYards', 'rec yds'], [/receptions?/, 'receptions', 'rec'], [/rushing yards/, 'rushingYards', 'rush yds'], [/passing yards/, 'passingYards', 'pass yds'], [/rebounds?/, 'rebounds', 'reb'], [/shots on goal/, 'shotsTotal', 'SOG'], [/3pt|three/, 'threePointFieldGoalsMade-threePointFieldGoalsAttempted', '3PM'], [/assists?/, 'assists', 'ast'], [/points?/, 'points', 'pts']];
+function track(b, g) {
+  if (!g || (g.state !== 'in' && g.state !== 'post')) return null;
+  const box = S.box[g.id]; if (!box) return null;
+  const pr = parseProp(b.description); if (!pr) return null;
+  const k = pnorm(pr.name); let rec = box.players[k];
+  if (!rec) { const ps = k.split(' '), last = ps[ps.length - 1]; const hit = Object.keys(box.players).filter(n => n.split(' ').pop() === last && n[0] === k[0]); if (hit.length === 1) rec = box.players[hit[0]]; }
+  const sk = STATK.find(x => x[0].test(pr.stat)); if (!sk) return null;
+  let v = rec ? rec.s[sk[1]] : undefined;
+  if (v === undefined && sk[1] === 'points' && rec && rec.s.goals !== undefined) v = (rec.s.goals || 0) + (rec.s.assists || 0);
+  if (v === undefined) { if (box.teams) v = 0; else return { status: 'unknown', short: sk[2] }; }
+  const fin = g.state === 'post'; let st, need;
+  if (pr.kind === 'exact') { need = 'exactly ' + pr.a; st = v > pr.a ? 'dead' : v === pr.a ? (fin ? 'won' : 'on') : (fin ? 'lost' : 'alive'); }
+  else if (pr.kind === 'between') { need = pr.a + '-' + pr.b; st = v > pr.b ? 'dead' : v >= pr.a ? (fin ? 'won' : 'on') : (fin ? 'lost' : 'alive'); }
+  else if (pr.kind === 'plus') { need = pr.a + '+'; st = v >= pr.a ? (fin ? 'won' : 'hit') : (fin ? 'lost' : 'alive'); }
+  else { need = '≤ ' + pr.a; st = v > pr.a ? 'dead' : (fin ? 'won' : 'on'); }
+  return { v, short: sk[2], status: st, need };
+}
+const STL = { alive: 'Alive', on: 'On it now', hit: 'Hit', dead: 'Dead', won: 'Won', lost: 'Lost', unknown: 'No stats yet' };
+
+// ─── views ───
+function header() {
+  const tabs = [['open', 'Open bets'], ['settled', 'Settled'], ['books', 'Books'], ['partners', S.me.role === 'owner' ? 'Partners' : 'My balance']];
+  return '<header><div class="wrap"><div class="top"><div class="brand">Bet<span>Tracker</span></div><div class="who">' + esc(S.me.name) + (S.me.role === 'owner' ? ' &middot; owner' : '') +
+    (S.me.role === 'owner' ? ' <span class="seg" id="mineSeg"><button data-m="1" class="' + (S.mine ? 'on' : '') + '">My share</button><button data-m="0" class="' + (!S.mine ? 'on' : '') + '">Full</button></span>' : '') +
+    ' <a href="#" id="out">Sign out</a></div></div><nav class="tabs">' + tabs.map(([k, l]) => '<a class="tab' + (S.view === k ? ' on' : '') + '" href="#' + k + '">' + l + '</a>').join('') + '</nav></div></header>';
+}
+function filtersHtml(withPeriod) {
+  const books = [...new Set(S.bets.map(b => b.book))].sort();
+  const sports = [...new Set(S.bets.map(sportOf))].sort();
+  return '<div class="controls">' +
+    (withPeriod ? '<span class="seg" id="perSeg">' + [['1', 'Today'], ['7', '7 days'], ['30', '30 days'], ['month', 'This month'], ['all', 'All']].map(([k, l]) => '<button data-p="' + k + '" class="' + (S.period === k ? 'on' : '') + '">' + l + '</button>').join('') + '</span>' : '') +
+    '<select id="fBook"><option value="">All books</option>' + books.map(b => '<option' + (b === S.book ? ' selected' : '') + '>' + esc(b) + '</option>').join('') + '</select>' +
+    '<select id="fSport"><option value="">All sports</option>' + sports.map(s => '<option' + (s === S.sport ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' +
+    '<input id="fQ" placeholder="Search player, team or book" value="' + esc(S.q) + '"></div>';
+}
+function passes(b) {
+  if (S.book && b.book !== S.book) return false;
+  if (S.sport && sportOf(b) !== S.sport) return false;
+  if (S.q && ((b.description || '') + ' ' + (b.game || '') + ' ' + b.book).toLowerCase().indexOf(S.q.toLowerCase()) < 0) return false;
+  if (S.mine && myShare(b.book) === 0) return false;
+  return true;
+}
+function inPeriod(t) {
+  if (S.period === 'all') return true;
+  const now = new Date();
+  if (S.period === 'month') return t >= new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  if (S.period === '1') return t >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return t >= Date.now() - Number(S.period) * 864e5;
+}
+function kpi(l, v, c) { return '<div class="kpi"><div class="l">' + l + '</div><div class="v ' + (c || '') + '">' + v + '</div></div>'; }
+
+async function viewOpen() {
+  const open = S.bets.filter(b => b.status === 'pending' && passes(b));
+  const items = open.map(b => ({ b, g: b.game ? findGame(b.game) : null, sh: myShare(b.book) }));
+  await Promise.all([...new Set(items.filter(x => x.g && (x.g.state === 'in' || x.g.state === 'post')).map(x => x.g))].map(getBox));
+  let stake = 0, win = 0, alive = 0, dead = 0, aliveWin = 0, anyLive = false;
+  items.forEach(x => { x.t = track(x.b, x.g); x.stake = x.b.wager * x.sh; x.win = toWin(x.b) * x.sh; stake += x.stake; win += x.win;
+    if (x.t && x.t.status !== 'unknown') { anyLive = true; if (x.t.status === 'dead' || x.t.status === 'lost') dead++; else { alive++; aliveWin += x.win; } } });
+  const groups = [], by = {};
+  items.forEach(x => { const k = x.g ? x.g.id : (/parlay/i.test(x.b.description) ? '~p' : '~u:' + (x.b.game || '')); if (!by[k]) groups.push(by[k] = { g: x.g, label: x.b.game, parlay: k === '~p', bets: [] }); by[k].bets.push(x); });
+  groups.sort((a, b) => { const la = a.g && a.g.state === 'in' ? 0 : 1, lb = b.g && b.g.state === 'in' ? 0 : 1; if (la !== lb) return la - lb; if (!a.g) return 1; if (!b.g) return -1; return new Date(a.g.date) - new Date(b.g.date); });
+  const dayL = t => { const d = new Date(t), n = new Date(), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5); const long = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase(); return dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW · ' + long : dd === -1 ? 'YESTERDAY' : long; };
+  let html = '', last = null, gridOpen = false;
+  groups.forEach(gr => {
+    const g = gr.g, live = g && g.state === 'in';
+    const day = live ? 'LIVE NOW' : !g ? (gr.parlay ? 'PARLAYS' : 'TIME UNKNOWN') : dayL(g.date);
+    if (day !== last) { if (gridOpen) html += '</div>'; html += '<div class="day' + (live ? ' live' : '') + '">' + day + '</div><div class="grid">'; gridOpen = true; last = day; }
+    let gs = 0, gw = 0; gr.bets.forEach(x => { gs += x.stake; gw += x.win; });
+    const n = gr.bets.length + ' bet' + (gr.bets.length === 1 ? '' : 's') + ' · ' + money(gs) + ' → ' + money(gw);
+    let head;
+    if (g) {
+      const logo = t => t.logo ? '<img class="tl" src="' + esc(t.logo) + '" alt="">' : '';
+      const right = live ? '<div class="when"><span class="chip">' + esc(g.detail) + '</span></div><div class="score">' + esc(g.away.abbr + ' ' + (g.away.score || 0) + ' – ' + (g.home.score || 0) + ' ' + g.home.abbr) + '</div>'
+        : g.state === 'post' ? '<div class="when">Final</div><div class="score">' + esc((g.away.score || 0) + ' – ' + (g.home.score || 0)) + '</div>'
+        : '<div class="when">' + esc(new Date(g.date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) + '</div>';
+      head = '<div class="gh"><div class="teams">' + logo(g.away) + esc(g.away.abbr) + '<span class="at">@</span>' + logo(g.home) + esc(g.home.abbr) + '</div><div>' + right + '</div></div><div class="gs"><span>' + esc(g.away.short + ' at ' + g.home.short + ' · ' + g.league) + '</span><span>' + n + '</span></div>';
+      const tr = gr.bets.filter(x => x.t && x.t.status !== 'unknown');
+      if (tr.length) { const al = tr.filter(x => ['alive', 'on', 'hit', 'won'].includes(x.t.status)); let aw = 0; al.forEach(x => aw += x.win); head += '<div class="glive"><b class="pos">' + al.length + ' alive</b>' + (tr.length - al.length ? ' · <b class="neg">' + (tr.length - al.length) + ' dead</b>' : '') + ' · still to win ' + money(aw) + '</div>'; }
+    } else head = '<div class="gh"><div class="teams">' + esc(gr.parlay ? 'Parlays' : (gr.label || 'Unknown game')) + '</div></div><div class="gs"><span>' + (gr.parlay ? 'Legs not shown by the book' : 'No start time found') + '</span><span>' + n + '</span></div>';
+    html += '<div class="gc' + (live ? ' live' : '') + '">' + head + gr.bets.map(x => {
+      const d = splitDesc(x.b.description), t = x.t;
+      const tl = t ? (t.status === 'unknown' ? '<div class="bl"><span class="st unknown">No stats yet</span></div>' : '<div class="bl"><span class="st ' + t.status + '">' + STL[t.status] + '</span> <b>' + t.v + '</b> ' + esc(t.short) + ' · needs ' + esc(t.need) + '</div>') : '';
+      return '<div class="br' + (t && (t.status === 'dead' || t.status === 'lost') ? ' dead' : '') + (t && ['on', 'hit', 'won'].includes(t.status) ? ' on' : '') + '"><div><div class="bw">' + esc(d.who) + '</div>' + (d.what ? '<div class="bt">' + esc(d.what) + '</div>' : '') + tl + '</div>' +
+        '<div class="bs">' + (x.b.american_odds ? '<span class="pill odds">' + esc(x.b.american_odds) + '</span>' : '') + '<div>' + money(x.stake) + ' → <b>' + money(x.win) + '</b></div><span class="pill book">' + esc(x.b.book) + '</span></div></div>';
+    }).join('') + '</div>';
+  });
+  if (gridOpen) html += '</div>';
+  return '<h1>' + open.length + ' open bet' + (open.length === 1 ? '' : 's') + (S.mine && S.me.role === 'owner' ? ' <span style="font-size:.55em;color:var(--mute);font-weight:600">your share</span>' : '') + '</h1>' + filtersHtml(false) +
+    '<div class="kpis">' + kpi('At risk', money(stake)) + kpi('To win', money(win), 'pos') + (anyLive ? kpi('Live: alive / dead', alive + ' / ' + dead) + kpi('Alive to win', money(aliveWin), 'pos') : '') + '</div>' +
+    (html || '<div class="empty">No open bets match.</div>');
+}
+
+function viewSettled() {
+  const rows = S.bets.filter(b => ['won', 'lost', 'push'].includes(b.status) && passes(b) && inPeriod(settleTime(b))).sort((a, b) => settleTime(b) - settleTime(a));
+  let staked = 0, pl = 0, won = 0, lost = 0;
+  rows.forEach(b => { const sh = myShare(b.book); staked += b.wager * sh; pl += profit(b) * sh; if (b.status === 'won') won++; if (b.status === 'lost') lost++; });
+  const rej = S.bets.filter(b => b.status === 'rejected' && passes(b) && inPeriod(new Date(b.timestamp).getTime())).length;
+  const tableRows = rows.slice(0, 400).map(b => { const sh = myShare(b.book), p = profit(b) * sh;
+    return '<tr><td data-l="Settled">' + esc(new Date(settleTime(b)).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</td><td data-l="Bet">' + esc(niceDesc(b.description)) + (b.game ? '<div class="note" style="margin:0">' + esc(b.game) + '</div>' : '') + '</td><td data-l="Book">' + esc(b.book) + '</td><td class="n" data-l="Odds">' + esc(b.american_odds || '') + '</td><td class="n" data-l="Stake">' + money(b.wager * sh) + '</td><td data-l="Result"><span class="res ' + b.status + '">' + b.status + '</span></td><td class="n ' + cls(p) + '" data-l="P/L">' + money(p, true) + '</td></tr>'; }).join('');
+  return '<h1>' + (pl >= 0 ? 'Up ' : 'Down ') + money(Math.abs(pl)) + ' <span style="font-size:.55em;color:var(--mute);font-weight:600">' + ({ '1': 'today', '7': 'last 7 days', '30': 'last 30 days', month: 'this month', all: 'all time' }[S.period]) + (S.mine && S.me.role === 'owner' ? ', your share' : '') + '</span></h1>' + filtersHtml(true) +
+    '<div class="kpis">' + kpi('Profit / loss', money(pl, true), cls(pl)) + kpi('Staked', money(staked)) + kpi('ROI', staked ? ((pl / staked) * 100).toFixed(1) + '%' : '–', cls(pl)) + kpi('Won / lost', won + ' / ' + lost) + kpi('Rejected by book', rej) + '</div>' +
+    '<div class="fig"><svg id="plChart" role="img" aria-label="Running profit and loss"></svg></div>' +
+    (rows.length ? '<div class="scroll"><table class="stack"><thead><tr><th>Settled</th><th>Bet</th><th>Book</th><th class="n">Odds</th><th class="n">Stake</th><th>Result</th><th class="n">P/L</th></tr></thead><tbody>' + tableRows + '</tbody></table></div>' + (rows.length > 400 ? '<div class="note">Showing the latest 400 of ' + rows.length + '. Narrow the filters to see others.</div>' : '') : '<div class="empty">No settled bets in this period.</div>');
+}
+function drawChart() {
+  const s = document.getElementById('plChart'); if (!s) return;
+  const rows = S.bets.filter(b => ['won', 'lost', 'push'].includes(b.status) && passes(b) && inPeriod(settleTime(b))).sort((a, b) => settleTime(a) - settleTime(b));
+  const W = s.clientWidth, H = s.clientHeight, pad = { l: 56, r: 14, t: 16, b: 26 };
+  if (!rows.length) { s.innerHTML = '<text x="' + W / 2 + '" y="' + H / 2 + '" fill="#8d93bd" text-anchor="middle" font-size="13">No settled bets yet</text>'; return; }
+  let run = 0; const pts = rows.map(b => { run += profit(b) * myShare(b.book); return [settleTime(b), run]; });
+  pts.unshift([pts[0][0] - 1, 0]);
+  const x0 = pts[0][0], x1 = pts[pts.length - 1][0] || x0 + 1, ys = pts.map(p => p[1]), y0 = Math.min(0, ...ys), y1 = Math.max(0, ...ys) || 1;
+  const X = t => pad.l + (t - x0) / ((x1 - x0) || 1) * (W - pad.l - pad.r), Y = v => pad.t + (y1 - v) / ((y1 - y0) || 1) * (H - pad.t - pad.b);
+  const path = pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ');
+  const end = pts[pts.length - 1][1], col = end >= 0 ? '#3ddc84' : '#ff5c77';
+  const ticks = [y0, 0, y1].filter((v, i, a) => a.indexOf(v) === i);
+  s.innerHTML = ticks.map(v => '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#2a3160"' + (v === 0 ? ' stroke-width="1.5"' : ' stroke-dasharray="3 4"') + '/><text x="' + (pad.l - 8) + '" y="' + (Y(v) + 4) + '" fill="#8d93bd" font-size="11" text-anchor="end">' + money(v).replace('.00', '') + '</text>').join('') +
+    '<path d="' + path + ' L' + X(x1) + ' ' + Y(0) + ' L' + X(x0) + ' ' + Y(0) + 'Z" fill="' + col + '" opacity=".12"/><path d="' + path + '" fill="none" stroke="' + col + '" stroke-width="2.2"/>' +
+    (W > 520 ? '<text x="' + pad.l + '" y="' + (H - 7) + '" fill="#8d93bd" font-size="11">' + new Date(x0).toLocaleDateString([], { month: 'short', day: 'numeric' }) + '</text><text x="' + (W - pad.r) + '" y="' + (H - 7) + '" fill="#8d93bd" font-size="11" text-anchor="end">' + new Date(x1).toLocaleDateString([], { month: 'short', day: 'numeric' }) + '</text>' : '');
+}
+
+function viewBooks() {
+  const books = [...new Set(S.bets.map(b => b.book))].sort().filter(b => !S.mine || myShare(b) > 0);
+  const cards = books.map(bk => {
+    const bs = S.bets.filter(b => b.book === bk), sh = myShare(bk);
+    const open = bs.filter(b => b.status === 'pending'), set = bs.filter(b => ['won', 'lost', 'push'].includes(b.status) && inPeriod(settleTime(b)));
+    let os = 0, ow = 0, st = 0, pl = 0; open.forEach(b => { os += b.wager * sh; ow += toWin(b) * sh; }); set.forEach(b => { st += b.wager * sh; pl += profit(b) * sh; });
+    const parts = S.shares.filter(s => s.book === bk);
+    const accts = [...new Set(bs.map(b => b.account).filter(Boolean))];
+    return '<div class="card"><h3>' + esc(bk) + '</h3><div class="sub">' + (parts.length ? parts.map(p => esc(p.partner) + ' ' + Number(p.pct) + '%').join(' · ') : 'No partner split set') + (accts.length ? ' · login ' + accts.map(esc).join(', ') : '') + '</div>' +
+      '<div class="big ' + cls(pl) + '">' + money(pl, true) + '</div><div class="sub">' + set.length + ' settled · ' + money(st) + ' staked · ROI ' + (st ? (pl / st * 100).toFixed(1) + '%' : '–') + '</div>' +
+      '<div class="row" style="margin-top:8px"><span>Open</span><span>' + open.length + ' bets · ' + money(os) + ' → ' + money(ow) + '</span></div></div>';
+  }).join('');
+  return '<h1>Books</h1>' + '<div class="controls"><span class="seg" id="perSeg">' + [['7', '7 days'], ['30', '30 days'], ['month', 'This month'], ['all', 'All']].map(([k, l]) => '<button data-p="' + k + '" class="' + (S.period === k ? 'on' : '') + '">' + l + '</button>').join('') + '</span></div>' +
+    (cards ? '<div class="cards">' + cards + '</div>' : '<div class="empty">No books yet.</div>') + '<div class="note">Profit is for the chosen period; open bets are everything still pending.</div>';
+}
+
+function partnerNumbers(name) {
+  let pl = 0, openStake = 0, openWin = 0;
+  S.bets.forEach(b => { const sh = shareOf(b.book, name); if (!sh) return; if (['won', 'lost', 'push'].includes(b.status)) pl += profit(b) * sh; if (b.status === 'pending') { openStake += b.wager * sh; openWin += toWin(b) * sh; } });
+  const paid = S.settles.filter(s => s.partner === name).reduce((a, s) => a + Number(s.amount), 0);
+  return { pl, openStake, openWin, paid, balance: pl - paid };
+}
+function balanceText(name, bal) {
+  if (Math.abs(bal) < 0.005) return 'All square';
+  if (S.me.role === 'owner') return bal > 0 ? 'You owe ' + esc(name) + ' ' + money(bal) : esc(name) + ' owes you ' + money(-bal);
+  return bal > 0 ? 'You\'re owed ' + money(bal) : 'You owe ' + money(-bal);
+}
+function viewPartners() {
+  const owner = S.me.role === 'owner';
+  const names = owner ? [...new Set(S.shares.map(s => s.partner))].filter(n => n !== S.me.name).sort() : [S.me.name];
+  const cards = names.map(n => {
+    const x = partnerNumbers(n), books = S.shares.filter(s => s.partner === n), hist = S.settles.filter(s => s.partner === n).slice(0, 6);
+    return '<div class="card"><h3>' + esc(n) + '</h3><div class="sub">' + books.map(b => esc(b.book) + ' ' + Number(b.pct) + '%').join(' · ') + '</div>' +
+      '<div class="big ' + (x.balance > 0.004 ? 'neg' : x.balance < -0.004 ? 'pos' : '') + '">' + balanceText(n, x.balance) + '</div>' +
+      '<div class="row"><span>Share of all settled P/L</span><span class="' + cls(x.pl) + '">' + money(x.pl, true) + '</span></div>' +
+      '<div class="row"><span>Settled up so far</span><span>' + money(x.paid, true) + '</span></div>' +
+      '<div class="row"><span>Share of open bets</span><span>' + money(x.openStake) + ' → ' + money(x.openWin) + '</span></div>' +
+      (hist.length ? '<details style="margin-top:6px"><summary class="note">Payments</summary>' + hist.map(h => '<div class="row"><span>' + esc(h.settled_on) + (h.note ? ' · ' + esc(h.note) : '') + '</span><span>' + money(h.amount, true) + '</span></div>').join('') + '</details>' : '') + '</div>';
+  }).join('');
+  const books = [...new Set(S.bets.map(b => b.book).concat(S.shares.map(s => s.book)))].sort();
+  const admin = owner ? '<div class="card" style="margin-top:12px"><h3>Set a split</h3><div class="sub">Who owns what % of a book. Include yourself (' + esc(S.me.name) + ').</div>' +
+    '<div class="form"><select id="spBook">' + books.map(b => '<option>' + esc(b) + '</option>').join('') + '</select><input id="spName" placeholder="Partner name"><input id="spPct" type="number" min="1" max="100" placeholder="%"><button class="btn" id="spSave">Save split</button></div>' +
+    '<div class="note" id="spMsg">Current: ' + (S.shares.length ? S.shares.map(s => esc(s.book) + ' – ' + esc(s.partner) + ' ' + Number(s.pct) + '%').join('; ') : 'none yet') + '</div></div>' +
+    '<div class="card" style="margin-top:12px"><h3>Record a payment</h3><div class="sub">Positive = you paid them. Negative = they paid you.</div>' +
+    '<div class="form"><select id="paName">' + names.map(n => '<option>' + esc(n) + '</option>').join('') + '</select><input id="paAmt" type="number" step="0.01" placeholder="Amount"><input id="paNote" placeholder="Note (optional)"><button class="btn" id="paSave">Save payment</button></div><div class="note" id="paMsg"></div></div>' +
+    '<div class="card" style="margin-top:12px"><h3>Give a partner access</h3><div class="sub">Adds them here; then create their login in Supabase → Authentication → Users → Add user (same email).</div>' +
+    '<div class="form"><input id="puEmail" type="email" placeholder="Their email"><input id="puName" placeholder="Name (same as in splits)"><button class="btn" id="puSave">Add partner</button></div><div class="note" id="puMsg"></div></div>' : '';
+  return '<h1>' + (owner ? 'Partners' : 'My balance') + '</h1>' + (cards ? '<div class="cards">' + cards + '</div>' : '<div class="empty">No partner splits yet. Set one below.</div>') +
+    '<div class="note">Balance = their share of every settled bet minus payments already made. Rejected bets never count.</div>' + admin;
+}
+
+// ─── render + events ───
+async function render() {
+  const app = document.getElementById('app');
+  const body = S.view === 'open' ? await viewOpen() : S.view === 'settled' ? viewSettled() : S.view === 'books' ? viewBooks() : viewPartners();
+  app.innerHTML = header() + '<main><div class="wrap">' + body + '</div></main>';
+  bind();
+  if (S.view === 'settled') { drawChart(); }
+}
+const chartObs = new ResizeObserver(() => drawChart());
+function bind() {
+  const $ = id => document.getElementById(id);
+  $('out').onclick = e => { e.preventDefault(); auth = null; LS.del('bt_auth'); showLogin(); };
+  const ms = $('mineSeg'); if (ms) ms.onclick = e => { const b = e.target.closest('button'); if (!b) return; S.mine = b.dataset.m === '1'; LS.set('bt_mine', S.mine); render(); };
+  const ps = $('perSeg'); if (ps) ps.onclick = e => { const b = e.target.closest('button'); if (!b) return; S.period = b.dataset.p; LS.set('bt_period', S.period); render(); };
+  if ($('fBook')) $('fBook').onchange = e => { S.book = e.target.value; render(); };
+  if ($('fSport')) $('fSport').onchange = e => { S.sport = e.target.value; render(); };
+  if ($('fQ')) { let t; $('fQ').oninput = e => { clearTimeout(t); const v = e.target.value; t = setTimeout(() => { S.q = v; render().then(() => { const q = $('fQ'); if (q) { q.focus(); q.setSelectionRange(v.length, v.length); } }); }, 250); }; }
+  if ($('plChart')) chartObs.observe($('plChart'));
+  if ($('spSave')) $('spSave').onclick = async () => {
+    const book = $('spBook').value, partner = $('spName').value.trim(), pct = Number($('spPct').value);
+    if (!partner || !(pct > 0 && pct <= 100)) { $('spMsg').textContent = 'Enter a name and a % from 1 to 100.'; return; }
+    try { await rest('account_partners?on_conflict=book,partner', { method: 'POST', body: [{ book, partner, pct }], headers: { Prefer: 'resolution=merge-duplicates' } }); await loadData(); render(); } catch (e) { $('spMsg').textContent = e.message; }
+  };
+  if ($('paSave')) $('paSave').onclick = async () => {
+    const partner = $('paName').value, amount = Number($('paAmt').value);
+    if (!partner || !amount) { $('paMsg').textContent = 'Pick a partner and enter an amount.'; return; }
+    try { await rest('partner_settlements', { method: 'POST', body: [{ partner, amount, note: $('paNote').value.trim() || null }] }); await loadData(); render(); } catch (e) { $('paMsg').textContent = e.message; }
+  };
+  if ($('puSave')) $('puSave').onclick = async () => {
+    const email = $('puEmail').value.trim(), name = $('puName').value.trim();
+    if (!email || !name) { $('puMsg').textContent = 'Enter their email and name.'; return; }
+    try { await rest('tracker_users?on_conflict=email', { method: 'POST', body: [{ email, name, role: 'partner' }], headers: { Prefer: 'resolution=merge-duplicates' } }); $('puMsg').textContent = 'Added. Now create their login in Supabase with the same email.'; } catch (e) { $('puMsg').textContent = e.message; }
+  };
+}
+function route() { const h = (location.hash || '').slice(1); S.view = ['open', 'settled', 'books', 'partners'].includes(h) ? h : 'open'; if (S.me) render(); }
+window.addEventListener('hashchange', route);
+
+async function loadData() {
+  const [bets, shares, settles] = await Promise.all([
+    restAll('bets?select=id,timestamp,book,account,description,game,prop_type,american_odds,wager,potential_win,payout,status,settled_at,book_bet_id&status=neq.submitted&order=timestamp.desc'),
+    rest('account_partners?select=*'),
+    rest('partner_settlements?select=*&order=settled_on.desc')
+  ]);
+  S.bets = bets.map(b => Object.assign(b, { wager: Number(b.wager) || 0 })); S.shares = shares || []; S.settles = settles || [];
+}
+async function start() {
+  if (!auth || !(await token())) return showLogin();
+  document.getElementById('app').innerHTML = '<div class="empty">Loading your bets...</div>';
+  try {
+    const me = await rest('tracker_users?select=email,name,role');
+    S.me = (me || []).find(u => u.email.toLowerCase() === (auth.email || '').toLowerCase()) || null;
+    if (!S.me) { document.getElementById('app').innerHTML = '<div class="login"><h1>No access yet</h1><p class="note">' + esc(auth.email) + ' is signed in but isn\'t set up in the tracker. Ask the owner to add you.</p><button class="btn" id="o2">Sign out</button></div>'; document.getElementById('o2').onclick = () => { auth = null; LS.del('bt_auth'); showLogin(); }; return; }
+    S.mine = S.me.role === 'owner' ? LS.get('bt_mine') !== false : true;
+    S.period = LS.get('bt_period') || '30';
+    await Promise.all([loadData(), loadGames()]);
+    route();
+  } catch (e) { document.getElementById('app').innerHTML = '<div class="login"><h1>Couldn\'t load</h1><p class="err">' + esc(e.message) + '</p><button class="btn" id="o3">Try again</button></div>'; document.getElementById('o3').onclick = start; }
+}
+function showLogin() {
+  document.getElementById('app').innerHTML = '<form class="login" id="lf"><h1>Bet<span style="color:var(--acc)">Tracker</span></h1><div class="note">Every bet across your books, with partner splits.</div>' +
+    '<input id="le" type="email" placeholder="Email" autocomplete="username" required><input id="lp" type="password" placeholder="Password" autocomplete="current-password" required><button class="btn" type="submit">Sign in</button><div class="err" id="lerr"></div></form>';
+  document.getElementById('lf').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Signing in...';
+    try { await authCall('password', { email: document.getElementById('le').value.trim(), password: document.getElementById('lp').value }); start(); }
+    catch (err) { document.getElementById('lerr').textContent = err.message; b.disabled = false; b.textContent = 'Sign in'; }
+  };
+}
+// keep live games fresh
+setInterval(async () => { if (S.me && S.view === 'open' && !document.hidden) { await loadGames(); S.box = {}; render(); } }, 90000);
+setInterval(async () => { if (S.me && !document.hidden) { try { await loadData(); if (S.view !== 'partners') render(); } catch (e) {} } }, 5 * 60000);
+start();
+}
+</script>
+</body>
+</html>
