@@ -141,7 +141,13 @@ function profit(b) {
   return 0;
 }
 function toWin(b) { return Math.max(0, (Number(b.potential_win) || 0) - (Number(b.wager) || 0)); }
-function shareOf(book, name) { const r = S.shares.find(x => x.book === book && x.partner === name); return r ? Number(r.pct) / 100 : (S.me.role === 'owner' && !S.shares.some(x => x.book === book) ? 1 : 0); }
+function shareOf(book, name) {
+  const r = S.shares.find(x => x.book === book && x.partner === name);
+  if (r) return Number(r.pct) / 100;
+  // you (the owner) get whatever % isn't assigned to partners on that book
+  if (name === S.me.name) { const others = S.shares.filter(x => x.book === book).reduce((a, x) => a + Number(x.pct), 0); return Math.max(0, 100 - others) / 100; }
+  return 0;
+}
 function myShare(book) { return S.mine ? shareOf(book, S.me.name) : 1; }
 function sportOf(b) {
   const d = (b.description || '').toLowerCase();
