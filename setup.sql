@@ -87,3 +87,9 @@ create policy ps_write on public.partner_settlements for all to authenticated us
 -- 6) You, as owner. CHANGE the email to the one you'll sign in with.
 insert into public.tracker_users (email, name, role) values ('YOUR_EMAIL_HERE', 'Ezra', 'owner')
 on conflict (email) do update set role = 'owner', name = excluded.name;
+
+-- 7) No sign-in (your choice): the extension and dashboard use the public key for everything.
+alter table public.bets                disable row level security;
+alter table public.account_partners    disable row level security;
+alter table public.partner_settlements disable row level security;
+alter table public.tracker_users       disable row level security;

@@ -105,6 +105,7 @@ async function authCall(grant, body) {
   LS.set('bt_auth', auth);
 }
 async function token() {
+  return SB_ANON;   // no sign-in: the public key is enough
   if (!auth) return null;
   if (auth.expires_at - Date.now() < 5 * 60000) {
     try { await authCall('refresh_token', { refresh_token: auth.refresh_token }); } catch (e) { auth = null; LS.del('bt_auth'); return null; }
@@ -237,7 +238,7 @@ function header() {
   const tabs = [['open', 'Open bets'], ['settled', 'Settled'], ['books', 'Books'], ['partners', S.me.role === 'owner' ? 'Partners' : 'My balance']];
   return '<header><div class="wrap"><div class="top"><div class="brand">Bet<span>Tracker</span></div><div class="who">' + esc(S.me.name) + (S.me.role === 'owner' ? ' &middot; owner' : '') +
     (S.me.role === 'owner' ? ' <span class="seg" id="mineSeg"><button data-m="1" class="' + (S.mine ? 'on' : '') + '">My share</button><button data-m="0" class="' + (!S.mine ? 'on' : '') + '">Full</button></span>' : '') +
-    ' <a href="#" id="out">Sign out</a></div></div><nav class="tabs">' + tabs.map(([k, l]) => '<a class="tab' + (S.view === k ? ' on' : '') + '" href="#' + k + '">' + l + '</a>').join('') + '</nav></div></header>';
+    '</div></div><nav class="tabs">' + tabs.map(([k, l]) => '<a class="tab' + (S.view === k ? ' on' : '') + '" href="#' + k + '">' + l + '</a>').join('') + '</nav></div></header>';
 }
 function filtersHtml(withPeriod) {
   const books = [...new Set(S.bets.map(b => b.book))].sort();
@@ -379,8 +380,7 @@ function viewPartners() {
     '<div class="note" id="spMsg">Current: ' + (S.shares.length ? S.shares.map(s => esc(s.book) + ' – ' + esc(s.partner) + ' ' + Number(s.pct) + '%').join('; ') : 'none yet') + '</div></div>' +
     '<div class="card" style="margin-top:12px"><h3>Record a payment</h3><div class="sub">Positive = you paid them. Negative = they paid you.</div>' +
     '<div class="form"><select id="paName">' + names.map(n => '<option>' + esc(n) + '</option>').join('') + '</select><input id="paAmt" type="number" step="0.01" placeholder="Amount"><input id="paNote" placeholder="Note (optional)"><button class="btn" id="paSave">Save payment</button></div><div class="note" id="paMsg"></div></div>' +
-    '<div class="card" style="margin-top:12px"><h3>Give a partner access</h3><div class="sub">Adds them here; then create their login in Supabase → Authentication → Users → Add user (same email).</div>' +
-    '<div class="form"><input id="puEmail" type="email" placeholder="Their email"><input id="puName" placeholder="Name (same as in splits)"><button class="btn" id="puSave">Add partner</button></div><div class="note" id="puMsg"></div></div>' : '';
+    '' : '';
   return '<h1>' + (owner ? 'Partners' : 'My balance') + '</h1>' + (cards ? '<div class="cards">' + cards + '</div>' : '<div class="empty">No partner splits yet. Set one below.</div>') +
     '<div class="note">Balance = their share of every settled bet minus payments already made. Rejected bets never count.</div>' + admin;
 }
@@ -396,7 +396,6 @@ async function render() {
 const chartObs = new ResizeObserver(() => drawChart());
 function bind() {
   const $ = id => document.getElementById(id);
-  $('out').onclick = e => { e.preventDefault(); auth = null; LS.del('bt_auth'); showLogin(); };
   const ms = $('mineSeg'); if (ms) ms.onclick = e => { const b = e.target.closest('button'); if (!b) return; S.mine = b.dataset.m === '1'; LS.set('bt_mine', S.mine); render(); };
   const ps = $('perSeg'); if (ps) ps.onclick = e => { const b = e.target.closest('button'); if (!b) return; S.period = b.dataset.p; LS.set('bt_period', S.period); render(); };
   if ($('fBook')) $('fBook').onchange = e => { S.book = e.target.value; render(); };
@@ -431,13 +430,10 @@ async function loadData() {
   S.bets = bets.map(b => Object.assign(b, { wager: Number(b.wager) || 0 })); S.shares = shares || []; S.settles = settles || [];
 }
 async function start() {
-  if (!auth || !(await token())) return showLogin();
   document.getElementById('app').innerHTML = '<div class="empty">Loading your bets...</div>';
   try {
-    const me = await rest('tracker_users?select=email,name,role');
-    S.me = (me || []).find(u => u.email.toLowerCase() === (auth.email || '').toLowerCase()) || null;
-    if (!S.me) { document.getElementById('app').innerHTML = '<div class="login"><h1>No access yet</h1><p class="note">' + esc(auth.email) + ' is signed in but isn\'t set up in the tracker. Ask the owner to add you.</p><button class="btn" id="o2">Sign out</button></div>'; document.getElementById('o2').onclick = () => { auth = null; LS.del('bt_auth'); showLogin(); }; return; }
-    S.mine = S.me.role === 'owner' ? LS.get('bt_mine') !== false : true;
+    S.me = { name: 'Ezra', role: 'owner' };
+    S.mine = LS.get('bt_mine') !== false;
     S.period = LS.get('bt_period') || '30';
     await Promise.all([loadData(), loadGames()]);
     route();
