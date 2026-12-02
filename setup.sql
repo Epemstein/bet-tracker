@@ -59,6 +59,11 @@ alter table public.tracker_users       enable row level security;
 alter table public.account_partners    enable row level security;
 alter table public.partner_settlements enable row level security;
 
+-- remove the old "anyone with the public key" rules on bets (they'd override the lock)
+drop policy if exists "Allow anon select" on public.bets;
+drop policy if exists "Allow anon insert" on public.bets;
+drop policy if exists "Allow anon update" on public.bets;
+drop policy if exists "Allow anon delete" on public.bets;
 drop policy if exists bets_read  on public.bets;
 drop policy if exists bets_write on public.bets;
 create policy bets_read on public.bets for select to authenticated using (tracker_can_see_book(book));
